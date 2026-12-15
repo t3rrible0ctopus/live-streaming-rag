@@ -1,0 +1,7 @@
+Metadata-Version: 2.4
+Name: slrag
+Version: 0.1.0
+Summary: Streaming Live RAG: intent gating, query decomposition, multi-query retrieval, rank fusion, session-scoped refinement
+Requires-Python: >=3.10
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
