@@ -3,10 +3,11 @@ name = "slrag"
 version = "0.1.0"
 description = "Streaming Live RAG: intent gating, query decomposition, multi-query retrieval, rank fusion, session-scoped refinement"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["numpy", "rank-bm25"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+dense = ["sentence-transformers"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

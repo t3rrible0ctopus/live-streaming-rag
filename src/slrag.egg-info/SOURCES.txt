@@ -28,7 +28,10 @@ src/slrag/retrieval/bm25.py
 src/slrag/retrieval/dense.py
 src/slrag/retrieval/fusion.py
 src/slrag/retrieval/rerank.py
+tests/test_bm25.py
+tests/test_dense.py
 tests/test_fusion.py
 tests/test_load_mtrag.py
 tests/test_metrics.py
+tests/test_run_eval.py
 tests/test_streaming.py
