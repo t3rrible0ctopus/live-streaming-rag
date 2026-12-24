@@ -3,6 +3,7 @@ pyproject.toml
 src/slrag/__init__.py
 src/slrag/config.py
 src/slrag/llm.py
+src/slrag/llm_openai.py
 src/slrag/schemas.py
 src/slrag.egg-info/PKG-INFO
 src/slrag.egg-info/SOURCES.txt
@@ -27,10 +28,13 @@ src/slrag/retrieval/base.py
 src/slrag/retrieval/bm25.py
 src/slrag/retrieval/dense.py
 src/slrag/retrieval/fusion.py
+src/slrag/retrieval/hybrid.py
 src/slrag/retrieval/rerank.py
 tests/test_bm25.py
 tests/test_dense.py
 tests/test_fusion.py
+tests/test_hybrid.py
+tests/test_llm.py
 tests/test_load_mtrag.py
 tests/test_metrics.py
 tests/test_run_eval.py

@@ -1,5 +1,7 @@
 numpy
 rank-bm25
+openai
+python-dotenv
 
 [dense]
 sentence-transformers

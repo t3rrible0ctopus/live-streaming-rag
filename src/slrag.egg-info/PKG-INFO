@@ -5,6 +5,8 @@ Summary: Streaming Live RAG: intent gating, query decomposition, multi-query ret
 Requires-Python: >=3.10
 Requires-Dist: numpy
 Requires-Dist: rank-bm25
+Requires-Dist: openai
+Requires-Dist: python-dotenv
 Provides-Extra: dev
 Requires-Dist: pytest; extra == "dev"
 Provides-Extra: dense
