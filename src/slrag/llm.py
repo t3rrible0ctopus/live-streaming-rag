@@ -1,3 +1,8 @@
+"""The LLM interface the pipeline codes against, plus small helpers around it.
+
+Pipeline code only ever sees `LLMClient`. Which provider sits behind it
+(Groq, Gemini, OpenRouter, ...) is a configuration choice, not a code change.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -9,11 +14,21 @@ from typing import Iterator, Mapping, Protocol
 
 from slrag.config import settings
 
+# Providers that speak the "OpenAI chat completions" protocol, so one client
+# class can talk to all of them. Only the web address differs.
 PROVIDER_URLS = {
     "groq": "https://api.groq.com/openai/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/",
     "openrouter": "https://openrouter.ai/api/v1",
 }
+
+
+class LLMRateLimited(RuntimeError):
+    """The provider kept refusing with 'too many requests' even after retries.
+
+    On a free tier this usually means the daily quota is used up. Long jobs
+    catch this, save what they have, and stop cleanly instead of crashing.
+    """
 
 
 class LLMClient(Protocol):

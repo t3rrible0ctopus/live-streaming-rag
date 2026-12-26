@@ -4,6 +4,7 @@ Run (from the project root, venv active):
     python -m slrag.eval.run_eval --retriever bm25
     python -m slrag.eval.run_eval --retriever dense
     python -m slrag.eval.run_eval --retriever hybrid
+    python -m slrag.eval.run_eval --retriever rerank --candidates 20
 
 For each query variant it asks the retriever for the top results, compares
 them with the labelled correct passages, and reports average recall@k.
@@ -66,7 +67,7 @@ def _dense_retriever(passages: list) -> Retriever:
     return DenseRetriever.build(passages, encoder, cache_dir)
 
 
-def build_retriever(name: str, passages: list) -> Retriever:
+def build_retriever(name: str, passages: list, candidates: int = 20) -> Retriever:
     if name == "bm25":
         return BM25Retriever(passages)
     if name == "dense":
@@ -77,12 +78,24 @@ def build_retriever(name: str, passages: list) -> Retriever:
         return HybridRetriever(
             [BM25Retriever(passages), _dense_retriever(passages)], rrf_k=settings.rrf_k
         )
+    if name == "rerank":
+        # Dense search finds `candidates` passages; a cross-encoder reorders them.
+        from slrag.retrieval.rerank import CrossEncoderScorer, RerankingRetriever
+
+        return RerankingRetriever(
+            _dense_retriever(passages),
+            {p.id: p for p in passages},
+            CrossEncoderScorer(),
+            candidates=candidates,
+        )
     raise ValueError(f"unknown retriever: {name}")
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Measure retrieval quality on the FiQA turns.")
-    parser.add_argument("--retriever", choices=["bm25", "dense", "hybrid"], default="bm25")
+    parser.add_argument("--retriever", choices=["bm25", "dense", "hybrid", "rerank"], default="bm25")
+    parser.add_argument("--candidates", type=int, default=20,
+                        help="for rerank: how many first-stage results to reorder")
     args = parser.parse_args(argv)
 
     raw = settings.data_dir / "raw" / "fiqa"
@@ -94,7 +107,7 @@ def main(argv: list[str] | None = None) -> None:
           f"in {time.perf_counter() - start:.1f}s")
 
     start = time.perf_counter()
-    retriever = build_retriever(args.retriever, passages)
+    retriever = build_retriever(args.retriever, passages, args.candidates)
     print(f"built {args.retriever} retriever in {time.perf_counter() - start:.1f}s")
 
     results_dir = settings.data_dir.parent / "results"

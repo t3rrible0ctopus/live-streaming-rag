@@ -194,3 +194,19 @@ def test_factory_reads_effort_and_rate_cap():
     llm = make_llm_from_env(env, cache=False)
     assert llm.extra_body == {"reasoning_effort": "low"}
     assert llm.requests_per_minute == 9.0
+
+
+def test_exhausted_retries_raise_a_clear_rate_limit_error(server):
+    from slrag.llm import LLMRateLimited
+
+    server.fail_next = 10
+    with pytest.raises(LLMRateLimited):
+        client(server, max_retries=1).complete("sys", "hi")
+
+
+def test_rate_limit_is_also_reported_when_streaming(server):
+    from slrag.llm import LLMRateLimited
+
+    server.fail_next = 10
+    with pytest.raises(LLMRateLimited):
+        list(client(server, max_retries=1).stream("sys", "hi"))

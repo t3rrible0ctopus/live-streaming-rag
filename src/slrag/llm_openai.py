@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from typing import Callable, Iterator
 
-from slrag.llm import Usage
+from slrag.llm import LLMRateLimited, Usage
 
 
 class OpenAICompatibleClient:
@@ -22,8 +22,9 @@ class OpenAICompatibleClient:
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         # Imported here so the rest of the project works without the SDK installed.
-        from openai import OpenAI
+        from openai import OpenAI, RateLimitError
 
+        self._rate_limit_error = RateLimitError
         self.model = model
         self.temperature = temperature
         self.usage = Usage()
@@ -71,15 +72,21 @@ class OpenAICompatibleClient:
 
     def complete(self, system: str, user: str) -> str:
         self._pace()
-        response = self._client.chat.completions.create(**self._request_kwargs(system, user))
+        try:
+            response = self._client.chat.completions.create(**self._request_kwargs(system, user))
+        except self._rate_limit_error as error:
+            raise LLMRateLimited(str(error)) from error
         self._record(response.usage)
         return response.choices[0].message.content or ""
 
     def stream(self, system: str, user: str) -> Iterator[str]:
         self._pace()
-        stream = self._client.chat.completions.create(
-            **self._request_kwargs(system, user), stream=True
-        )
+        try:
+            stream = self._client.chat.completions.create(
+                **self._request_kwargs(system, user), stream=True
+            )
+        except self._rate_limit_error as error:
+            raise LLMRateLimited(str(error)) from error
         reported = None
         try:
             for chunk in stream:
