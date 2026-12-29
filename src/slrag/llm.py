@@ -23,12 +23,18 @@ PROVIDER_URLS = {
 }
 
 
-class LLMRateLimited(RuntimeError):
-    """The provider kept refusing with 'too many requests' even after retries.
+class LLMUnavailable(RuntimeError):
+    """The provider can't be used right now. Long jobs catch this, save what
+    they have, and stop cleanly instead of crashing; cached work is kept."""
 
-    On a free tier this usually means the daily quota is used up. Long jobs
-    catch this, save what they have, and stop cleanly instead of crashing.
-    """
+
+class LLMRateLimited(LLMUnavailable):
+    """The provider kept refusing with 'too many requests' even after retries.
+    On a free tier this usually means the daily quota is used up."""
+
+
+class LLMConnectionFailed(LLMUnavailable):
+    """We could not reach the provider at all (no internet, DNS failure, VPN, timeout)."""
 
 
 class LLMClient(Protocol):

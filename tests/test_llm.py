@@ -210,3 +210,14 @@ def test_rate_limit_is_also_reported_when_streaming(server):
     server.fail_next = 10
     with pytest.raises(LLMRateLimited):
         list(client(server, max_retries=1).stream("sys", "hi"))
+
+
+def test_unreachable_provider_raises_a_clear_connection_error():
+    from slrag.llm import LLMConnectionFailed, LLMUnavailable
+
+    dead = OpenAICompatibleClient(base_url="http://127.0.0.1:1/v1", api_key="k", model="m", max_retries=0)
+    with pytest.raises(LLMConnectionFailed) as error:
+        dead.complete("sys", "hi")
+    assert isinstance(error.value, LLMUnavailable)
+    with pytest.raises(LLMConnectionFailed):
+        list(dead.stream("sys", "hi"))

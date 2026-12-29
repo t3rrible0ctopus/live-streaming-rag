@@ -20,6 +20,9 @@ class Turn:
     # Not in the task files; filled in later by joining conversations.json
     answerability: str | None = None
     reference_answer: str | None = None
+    question_type: str | None = None
+    multi_turn: str | None = None  # e.g. "Follow-up", "Clarification", "N/A"
+    in_retrieval_task: bool = True  # False for turns the retrieval files skip
 
     @property
     def query_id(self) -> str:

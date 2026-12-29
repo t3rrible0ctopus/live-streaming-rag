@@ -57,3 +57,23 @@ def test_quota_exhaustion_stops_cleanly_and_keeps_finished_work():
     assert not finished
     assert len(rewrites) == 3
     assert any("daily limit" in m for m in messages)
+
+
+def test_lost_connection_also_stops_cleanly_with_a_helpful_message():
+    from slrag.llm import LLMConnectionFailed
+
+    class DroppingLLM:
+        def __init__(self):
+            self.calls = 0
+
+        def complete(self, system, user):
+            self.calls += 1
+            if self.calls == 3:
+                raise LLMConnectionFailed("getaddrinfo failed")
+            return "rewrite"
+
+    subset, histories = plan_turns(make_conversations(), None)
+    messages = []
+    rewrites, finished = compute_rewrites(subset, histories, DroppingLLM(), progress=messages.append)
+    assert not finished and len(rewrites) == 2
+    assert any("connection" in m for m in messages)

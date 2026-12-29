@@ -1,3 +1,14 @@
+"""Does an LLM query rewriter close the gap between the spoken question and
+the human-written rewrite?
+
+Run (project root, venv active):
+    python -m slrag.eval.run_rewrite_eval --limit 20    # small trial first
+    python -m slrag.eval.run_rewrite_eval               # all turns
+    python -m slrag.eval.run_rewrite_eval --retriever rerank   # same, through the reranker
+
+The free tier allows ~100 requests/day, so a full run can take two days.
+Finished rewrites are cached on disk, so re-running just continues.
+"""
 from __future__ import annotations
 
 import argparse
@@ -7,7 +18,7 @@ from typing import Callable, Sequence
 from slrag.config import settings
 from slrag.eval.run_eval import KS, VARIANTS, build_retriever, evaluate_retrieval, summarize
 from slrag.ingest.load_mtrag import load_conversations, load_passages
-from slrag.llm import LLMClient, LLMRateLimited, make_llm_from_env
+from slrag.llm import LLMClient, LLMRateLimited, LLMUnavailable, make_llm_from_env
 from slrag.pipeline.rewrite import rewrite_query
 from slrag.schemas import Conversation
 
@@ -51,7 +62,8 @@ def compute_rewrites(
 ) -> tuple[dict[str, str], bool]:
     """Rewrite every selected turn. Returns (rewrites so far, finished?).
 
-    If the provider's quota runs out we stop cleanly and keep what we have.
+    If the provider becomes unusable (quota used up, or the connection drops)
+    we stop cleanly and keep what we have. Finished calls are cached on disk.
     """
     turns = [t for c in conversations for t in c.turns]
     rewrites: dict[str, str] = {}
@@ -60,9 +72,12 @@ def compute_rewrites(
             rewrites[turn.query_id] = rewrite_query(histories[turn.query_id], turn.question, llm)
             if done % 10 == 0 or done == len(turns):
                 progress(f"rewrote {done}/{len(turns)} turns")
-    except LLMRateLimited as error:
-        progress(f"\nstopped at {len(rewrites)}/{len(turns)}: the provider is refusing requests "
-                 f"(probably the daily limit).\n{str(error)[:300]}")
+    except LLMUnavailable as error:
+        if isinstance(error, LLMRateLimited):
+            reason = "the provider is refusing requests (probably the daily limit)"
+        else:
+            reason = "lost the connection to the provider (check your internet or VPN)"
+        progress(f"\nstopped at {len(rewrites)}/{len(turns)}: {reason}.\n{str(error)[:300]}")
         return rewrites, False
     return rewrites, True
 
@@ -70,6 +85,8 @@ def compute_rewrites(
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Evaluate an LLM query rewriter.")
     parser.add_argument("--limit", type=int, default=None, help="only run this many turns")
+    parser.add_argument("--retriever", choices=["dense", "rerank"], default="dense",
+                        help="how to search with each query variant")
     args = parser.parse_args(argv)
 
     raw = settings.data_dir / "raw" / "fiqa"
@@ -93,10 +110,10 @@ def main(argv: list[str] | None = None) -> None:
                                   "llm_rewrite": rewrite, "human_rewrite": turn.rewrite}) + "\n")
 
     if not finished:
-        print("\nRe-run the same command later; finished rewrites are cached and won't be re-requested.")
+        print("\nRe-run the same command when ready; finished rewrites are cached and won't be re-requested.")
         return
 
-    retriever = build_retriever("dense", passages)
+    retriever = build_retriever(args.retriever, passages)
     variants: dict[str, Callable] = {
         "spoken": VARIANTS["last_turn"],
         "llm_rewrite": lambda t: rewrites[t.query_id],
